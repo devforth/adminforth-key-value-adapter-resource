@@ -62,12 +62,14 @@ export default class ResourceKeyValueAdapter implements KeyValueAdapter {
     const resource = this.getResource();
     const expiredRecords = await resource.list(
       Filters.AND(
-        Filters.LIKE(this.options.keyField, `${actualPrefix}%`),
+        Filters.LIKE(this.options.keyField, actualPrefix),
         Filters.LT(this.options.expireField, Date.now()),
       ),
     );
     for (const record of expiredRecords) {
-      await resource.delete(record[this.options.keyField]);
+      if (record[this.options.keyField].startsWith(actualPrefix)) {
+        await resource.delete(record[this.options.keyField]);
+      }
     }
   }
 
@@ -130,7 +132,7 @@ export default class ResourceKeyValueAdapter implements KeyValueAdapter {
 
     await this.cleanupExpired(actualPrefix);
 
-    const list = await resource.list(Filters.LIKE(this.options.keyField, `${actualPrefix}%`), limit, 0, Sorts.ASC(this.options.keyField));
+    const list = await resource.list(Filters.LIKE(this.options.keyField, actualPrefix), limit, 0, Sorts.ASC(this.options.keyField));
 
     const keyValuePairs: Record<string, string>[] = list.map((record) => {
       const key = record[this.options.keyField];
