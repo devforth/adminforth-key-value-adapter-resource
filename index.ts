@@ -84,7 +84,7 @@ export default class ResourceKeyValueAdapter implements KeyValueAdapter {
       }
       return record[this.options.valueField];
     } else {
-      afLogger.error(`ResourceKeyValueAdapter: Key not found: ${actualKey} in collection: ${collection}`);
+      return null;
     }
   }
 
