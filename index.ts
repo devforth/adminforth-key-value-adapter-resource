@@ -2,6 +2,8 @@ import type { KeyValueAdapter, IAdminForth } from "adminforth";
 import { Filters, Sorts, afLogger } from 'adminforth';
 import type { AdapterOptions } from "./types.js";
 
+const EXPIRED_BATCH_SIZE = 10;
+
 export default class ResourceKeyValueAdapter implements KeyValueAdapter {
   adminForth: IAdminForth | undefined;
   options: AdapterOptions;
@@ -118,6 +120,20 @@ export default class ResourceKeyValueAdapter implements KeyValueAdapter {
       }
       await resource.create(createPayload);
     }
+    // after the write, so a key which was expired and is written again is not found here
+    this.deleteExpiredBatch().catch((err) => afLogger.error(`ResourceKeyValueAdapter: failed to delete expired keys: ${err}`));
+  }
+
+  /**
+   * A collection may never be listed, so every write deletes a few expired rows of any collection.
+   */
+  protected async deleteExpiredBatch(): Promise<void> {
+    if (!this.options.expireField) {
+      return;
+    }
+    const expiredRecords = await this.getResource().list(Filters.LT(this.options.expireField, Date.now()), EXPIRED_BATCH_SIZE);
+    // get deletes the key only when it is still expired: it may have been set again meanwhile
+    await Promise.all(expiredRecords.map((record) => this.get(record[this.options.keyField])));
   }
 
   async delete(key: string, collection?: string): Promise<void> {
